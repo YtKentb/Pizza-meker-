@@ -14,14 +14,14 @@ td.n,td.p{text-align:center;width:4.5rem}.items{white-space:pre-line}small{opaci
 <script>
 const $=i=>document.getElementById(i),h=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const NEXT={new:["making","เริ่มทำ ▶"],making:["done","เสร็จแล้ว ✓"]},TAB=[["open","ที่ต้องทำ"],["done","เสร็จแล้ว"],["all","ทั้งหมด"]];
-let tab="open",orders=[],top=-1,timer;
+let tab="open",orders=[],maxNo=-1,timer;
 const J=async(m,b)=>{const r=await fetch("/api/orders",{method:m,headers:{"content-type":"application/json"},body:b&&JSON.stringify(b)});if(!r.ok)throw r.status;return r.json()};
-const open=o=>o.status==="new"||o.status==="making";
+const isOpen=o=>o.status==="new"||o.status==="making";
 function render(){
- const ok=orders.filter(o=>o.status!=="cancelled"),cnt=k=>k==="open"?orders.filter(open).length:k==="done"?orders.filter(o=>o.status==="done").length:orders.length;
+ const ok=orders.filter(o=>o.status!=="cancelled"),cnt=k=>k==="open"?orders.filter(isOpen).length:k==="done"?orders.filter(o=>o.status==="done").length:orders.length;
  $("tabs").replaceChildren(...TAB.map(([k,t])=>{const b=h("button",t+" ("+cnt(k)+")","tab");b.setAttribute("aria-pressed",tab===k);b.onclick=()=>{tab=k;render()};return b}));
  $("sum").textContent="วันนี้ ฿"+ok.reduce((s,o)=>s+o.total,0)+" · จ่ายแล้ว ฿"+ok.filter(o=>o.paid).reduce((s,o)=>s+o.total,0);
- const list=orders.filter(o=>tab==="all"||(tab==="open"?open(o):o.status==="done"));$("empty").hidden=list.length>0;
+ const list=orders.filter(o=>tab==="all"||(tab==="open"?isOpen(o):o.status==="done"));$("empty").hidden=list.length>0;
  $("rows").replaceChildren(...list.map(o=>{const tr=h("tr",null,o.status);
   const n=h("td",o.no,"n"),nm=h("td",o.name),sm=h("small"),tel=h("a",o.phone);tel.href="tel:"+o.phone.replace(/[^0-9+]/g,"");
   sm.append(h("br"),tel,"  "+new Date(o.createdAt).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}));nm.append(sm);
@@ -32,7 +32,7 @@ function render(){
   tr.append(n,nm,it,p,s);return tr}));
 }
 function beep(){try{const c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),400)}catch(e){}}
-async function load(){try{orders=await J("GET");const m=orders.reduce((a,o)=>Math.max(a,o.no),0);if(top>=0&&m>top)beep();top=m;render()}catch(e){clearInterval(timer);start()}}
+async function load(){try{orders=await J("GET");const m=orders.reduce((a,o)=>Math.max(a,o.no),0);if(maxNo>=0&&m>maxNo)beep();maxNo=m;render()}catch(e){clearInterval(timer);start()}}
 async function start(){const u=await (await fetch("/api/auth")).json();const ok=u.role==="admin";$("lg").hidden=ok;$("app").hidden=!ok;if(ok){load();timer=setInterval(load,10000)}}
 $("go").onclick=async()=>{const r=await fetch("/api/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a:"login",email:$("em").value,password:$("pw").value})});if(r.ok)start();else $("err").textContent="อีเมลหรือรหัสผ่านไม่ถูกต้อง"};
 start();
