@@ -1,0 +1,39 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pizza Meker Admin</title>
+<style>:root{--bg:#fff8e6;--c:#fff;--ink:#3a1f14;--r:#c8321e;--l:#d9c3a0;color-scheme:light dark}@media(prefers-color-scheme:dark){:root{--bg:#24140e;--c:#35211a;--ink:#ffefd6;--r:#ff7a5c;--l:#5b4036}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui;padding:.8rem}button,input{font:inherit;color:inherit}
+.bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;position:sticky;top:0;background:var(--bg);padding:.4rem 0}
+.tab{border:2px solid var(--ink);background:var(--c);border-radius:2rem;padding:.5rem 1rem;cursor:pointer}.tab[aria-pressed=true]{background:#ffc83d;color:#3a1f14}
+.sum{margin-left:auto;text-align:right}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--c)}
+th,td{border:1px solid var(--l);padding:.6rem;text-align:left;vertical-align:top}th{background:var(--r);color:#fff}
+td.n,td.p{text-align:center;width:4.5rem}.items{white-space:pre-line}small{opacity:.7}.act{background:#43a047;color:#fff;border:0;border-radius:.6rem;padding:.7rem 1rem;font-weight:600;cursor:pointer;width:100%}
+.x{background:none;border:0;opacity:.6;cursor:pointer;text-decoration:underline}.cb{width:2rem;height:2rem;accent-color:#43a047}tr.done,tr.cancelled{opacity:.5}tr.new td.n{background:#ffe0dc;font-weight:700}
+#lg{max-width:22rem;margin:3rem auto}#lg input,#lg button{display:block;width:100%;margin:.3rem 0;padding:.6rem}[hidden]{display:none}</style></head><body>
+<div id="lg" hidden><h1>แอดมิน</h1><input id="em" type="email" placeholder="อีเมล"><input id="pw" type="password" placeholder="รหัสผ่าน"><button id="go">เข้าสู่ระบบ</button><p id="err"></p></div>
+<div id="app" hidden><div class="bar"><span id="tabs"></span><span class="sum" id="sum"></span></div>
+<div class="wrap"><table><thead><tr><th>ลำดับ</th><th>ชื่อ</th><th>ออเดอร์</th><th>จ่ายแล้ว</th><th>สถานะ</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" hidden>ยังไม่มีออเดอร์</p></div>
+<script>
+const $=i=>document.getElementById(i),h=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const NEXT={new:["making","เริ่มทำ ▶"],making:["done","เสร็จแล้ว ✓"]},TAB=[["open","ที่ต้องทำ"],["done","เสร็จแล้ว"],["all","ทั้งหมด"]];
+let tab="open",orders=[],top=-1,timer;
+const J=async(m,b)=>{const r=await fetch("/api/orders",{method:m,headers:{"content-type":"application/json"},body:b&&JSON.stringify(b)});if(!r.ok)throw r.status;return r.json()};
+const open=o=>o.status==="new"||o.status==="making";
+function render(){
+ const ok=orders.filter(o=>o.status!=="cancelled"),cnt=k=>k==="open"?orders.filter(open).length:k==="done"?orders.filter(o=>o.status==="done").length:orders.length;
+ $("tabs").replaceChildren(...TAB.map(([k,t])=>{const b=h("button",t+" ("+cnt(k)+")","tab");b.setAttribute("aria-pressed",tab===k);b.onclick=()=>{tab=k;render()};return b}));
+ $("sum").textContent="วันนี้ ฿"+ok.reduce((s,o)=>s+o.total,0)+" · จ่ายแล้ว ฿"+ok.filter(o=>o.paid).reduce((s,o)=>s+o.total,0);
+ const list=orders.filter(o=>tab==="all"||(tab==="open"?open(o):o.status==="done"));$("empty").hidden=list.length>0;
+ $("rows").replaceChildren(...list.map(o=>{const tr=h("tr",null,o.status);
+  const n=h("td",o.no,"n"),nm=h("td",o.name),sm=h("small"),tel=h("a",o.phone);tel.href="tel:"+o.phone.replace(/[^0-9+]/g,"");
+  sm.append(h("br"),tel,"  "+new Date(o.createdAt).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}));nm.append(sm);
+  const it=h("td",o.items.map(i=>i.text).join("\n")+"\nรวม ฿"+o.total,"items");
+  const p=h("td",null,"p"),cb=h("input");cb.type="checkbox";cb.className="cb";cb.checked=o.paid;cb.onchange=()=>J("PATCH",{id:o._id,paid:cb.checked}).then(load);p.append(cb);
+  const s=h("td");if(NEXT[o.status]){const b=h("button",NEXT[o.status][1],"act");b.onclick=()=>{b.disabled=true;J("PATCH",{id:o._id,status:NEXT[o.status][0]}).then(load)};s.append(b);
+   const x=h("button","ยกเลิก","x");x.onclick=()=>confirm("ยกเลิกออเดอร์ #"+o.no+"?")&&J("PATCH",{id:o._id,status:"cancelled"}).then(load);s.append(x)}else s.textContent=o.status==="done"?"เสร็จแล้ว":"ยกเลิก";
+  tr.append(n,nm,it,p,s);return tr}));
+}
+function beep(){try{const c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),400)}catch(e){}}
+async function load(){try{orders=await J("GET");const m=orders.reduce((a,o)=>Math.max(a,o.no),0);if(top>=0&&m>top)beep();top=m;render()}catch(e){clearInterval(timer);start()}}
+async function start(){const u=await (await fetch("/api/auth")).json();const ok=u.role==="admin";$("lg").hidden=ok;$("app").hidden=!ok;if(ok){load();timer=setInterval(load,10000)}}
+$("go").onclick=async()=>{const r=await fetch("/api/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a:"login",email:$("em").value,password:$("pw").value})});if(r.ok)start();else $("err").textContent="อีเมลหรือรหัสผ่านไม่ถูกต้อง"};
+start();
+</script></body></html>

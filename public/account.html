@@ -1,0 +1,17 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>บัญชีของฉัน</title>
+<style>:root{color-scheme:light dark;--r:#c8321e}body{font:16px/1.5 system-ui;max-width:28rem;margin:auto;padding:1rem}input,button{font:inherit;padding:.6rem;margin:.25rem 0;width:100%;border-radius:.6rem;border:2px solid #888}button{background:var(--r);color:#fff;border:0;font-weight:600}h1{color:var(--r)}li{margin:.5rem 0}</style></head><body>
+<a href="/">← กลับไปสั่งพิซซ่า</a><h1>บัญชีของฉัน</h1>
+<section id="f"><input id="email" type="email" placeholder="อีเมล"><input id="password" type="password" placeholder="รหัสผ่าน (อย่างน้อย 8 ตัว)">
+<div id="reg" hidden><input id="name" placeholder="ชื่อ"><input id="phone" type="tel" placeholder="เบอร์โทร"></div>
+<button id="go">เข้าสู่ระบบ</button><button id="sw" style="background:none;color:inherit;border:2px solid #888">สมัครสมาชิกใหม่</button></section>
+<section id="o" hidden><p id="hi"></p><ul id="l"></ul><button id="out">ออกจากระบบ</button></section><p id="e" role="status"></p>
+<script>
+const $=i=>document.getElementById(i),T={new:"รอทำ",making:"กำลังทำ",done:"เสร็จแล้ว",cancelled:"ยกเลิก"};let reg=false;
+async function post(b){const r=await fetch("/api/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw j.error;return j}
+async function show(){const u=await (await fetch("/api/auth")).json();$("f").hidden=!!u.role;$("o").hidden=!u.role;if(!u.role)return;
+ $("hi").textContent="สวัสดี "+(u.name||"");if(u.role==="admin"){$("hi").append(" ");const a=document.createElement("a");a.href="/admin";a.textContent="ไปหน้าแอดมิน";$("hi").append(a)}
+ const os=await (await fetch("/api/orders")).json();$("l").replaceChildren(...(Array.isArray(os)?os:[]).map(o=>{const li=document.createElement("li");li.textContent="#"+o.no+" ฿"+o.total+" "+T[o.status]+(o.paid?" (จ่ายแล้ว)":"");return li}))}
+$("sw").onclick=()=>{reg=!reg;$("reg").hidden=!reg;$("go").textContent=reg?"สมัครสมาชิก":"เข้าสู่ระบบ"};
+$("go").onclick=async()=>{try{await post({a:reg?"register":"login",email:$("email").value,password:$("password").value,name:$("name").value,phone:$("phone").value});$("e").textContent="";show()}catch(x){$("e").textContent=x||"ผิดพลาด"}};
+$("out").onclick=async()=>{await post({a:"logout"});show()};show();
+</script></body></html>
