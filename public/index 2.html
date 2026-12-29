@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<title>Pizza Meker</title>
+<meta name="claude:search" content="A sample ordering page for mini pizzas made on bread. Pick a sauce and topping, add paid extras and build an order. Bright tomato-red and cheese-yellow design.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff8e6;--card:#fff;--ink:#3a1f14;--red:#c8321e;--on:#fff;--cheese:#ffc83d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#24140e;--card:#35211a;--ink:#ffefd6;--red:#ff7a5c;--on:#24140e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#24140e;--card:#35211a;--ink:#ffefd6;--red:#ff7a5c;--on:#24140e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem}
+h1{color:var(--red);font-size:2.2rem;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--ink);background:var(--card);border-radius:2rem;padding:.45rem .9rem}
+button[aria-pressed="true"]{background:var(--cheese);color:#3a1f14}
+.main{background:var(--red);color:var(--on);border:0;width:100%;padding:.8rem;font-weight:600;margin-top:1rem}
+#bread{display:block;width:100%;background:var(--card);border-radius:1.5rem;padding:1.25rem;margin-top:1rem}
+.slice{width:9rem;height:9rem;margin:0 auto .75rem;border-radius:45% 45% 18% 18%;border:.7rem solid #c98a3d;background:radial-gradient(circle at 30% 35%,#c8321e 11%,transparent 12%),radial-gradient(circle at 70% 60%,#c8321e 11%,transparent 12%),radial-gradient(circle at 40% 75%,#c8321e 9%,transparent 10%),#ffc83d}
+.go{display:inline-block;margin-top:.7rem;background:var(--red);color:var(--on);border-radius:2rem;padding:.4rem 1.2rem;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:.5rem}
+input{width:100%;padding:.6rem;border:2px solid var(--ink);border-radius:.6rem;background:var(--card);margin-top:.5rem}
+li{margin-bottom:.6rem}
+[hidden]{display:none}
+</style></head><body><main>
+<div class="row" id="langs" style="justify-content:flex-end"></div>
+<h1>Pizza Meker</h1>
+<h2 style="margin:0" data-i="sub"></h2>
+<p><a href="/account" data-i="acct"></a></p>
+<p data-i="intro"></p>
+<button id="bread"><div class="slice"></div><strong data-i="pName"></strong><br><span data-i="pDesc"></span><br><span class="go" data-i="start"></span></button>
+<section id="build" hidden>
+<h2 data-i="sauce"></h2><div class="row" id="sauce"></div>
+<h2 data-i="top"></h2><div class="row" id="topping"></div>
+<button class="main" id="add"></button>
+</section>
+<h2 data-i="mine"></h2>
+<ul id="cart"></ul><p id="total"></p>
+<input id="name" data-p="name">
+<input id="phone" type="tel" data-p="phone">
+<button class="main" id="order" data-i="order"></button>
+<p id="msg" role="status"></p>
+<section id="pay" hidden>
+<h2 data-i="pay"></h2>
+<p id="payTotal"><strong></strong></p>
+<div id="qr" data-i="qr" style="width:12rem;height:12rem;margin:0 auto;border:2px dashed var(--ink);border-radius:1rem;display:flex;align-items:center;justify-content:center;text-align:center"></div>
+<ol><li data-i="p1"></li><li data-i="p2"></li><li data-i="p3"></li></ol>
+<div id="payLink"></div>
+</section>
+</main>
+<script>
+// Change prices and choices here (keep prices in sync with api/_lib.js)
+const BASE=35, EXTRA={sauce:5,topping:7};
+const MENU={sauce:["ซอสมะเขือเทศ","น้ำสลัดเทาซันไอส์แลนด์","ซอสบาร์บีคิว"],topping:["ปูอัด","แฮม","ไส้กรอก","กุ้ง","เชดดาร์ชีส","มอซซาเรลลาชีส","เปปเปอโรนี"]};
+// Menu names: Thai (the key, also what the shop sees in orders) -> [English, Chinese]
+const NAMES={"ซอสมะเขือเทศ":["Tomato sauce","番茄酱"],"น้ำสลัดเทาซันไอส์แลนด์":["Thousand Island","千岛酱"],"ซอสบาร์บีคิว":["BBQ sauce","烧烤酱"],
+"ปูอัด":["Crab sticks","蟹柳"],"แฮม":["Ham","火腿"],"ไส้กรอก":["Sausage","香肠"],"กุ้ง":["Shrimp","虾"],"เชดดาร์ชีส":["Cheddar cheese","切达奶酪"],"มอซซาเรลลาชีส":["Mozzarella cheese","马苏里拉奶酪"],"เปปเปอโรนี":["Pepperoni","意式辣香肠"]};
+const L={
+th:{sub:"มินิพิซซ่าขนมปัง",acct:"บัญชีของฉัน / ออเดอร์ของฉัน",intro:"เลือกหน้าที่ชอบได้เอง แตะที่พิซซ่าเพื่อเริ่มสั่ง",start:"แตะที่นี่เพื่อเริ่มสั่ง",pName:"มินิพิซซ่า ฿{b}",pDesc:"ได้ขนมปัง พร้อมเชดดาร์ชีส ซอสฟรี 1 อย่าง และท็อปปิ้งที่คุณชอบฟรี 1 อย่าง",sauce:"ซอส",top:"หน้าพิซซ่า",mine:"รายการของคุณ",name:"ชื่อของคุณ",phone:"เบอร์โทรศัพท์",order:"สั่งซื้อ",pay:"ชำระเงิน",qr:"QR code ของร้าน",p1:"สแกน QR code เพื่อโอนเงิน",p2:"กดปุ่มด้านล่างเพื่อส่งคำสั่งซื้อทาง LINE",p3:"แนบสลิปการโอนเงินในแชทนั้น ร้านจะยืนยันหลังตรวจสลิป",moreSauce:"+ เพิ่มซอส (อย่างละ ฿{s})",moreTop:"+ เพิ่มหน้า (อย่างละ ฿{t})",cancel:"ยกเลิกส่วนเพิ่ม",add:"ใส่ตะกร้า",del:"ลบ",total:"รวม: ",empty:"ยังไม่มีพิซซ่าในตะกร้า",needPizza:"กรุณาเลือกพิซซ่าก่อน",needInfo:"กรุณากรอกชื่อและเบอร์โทรศัพท์",line:"ส่งคำสั่งซื้อทาง LINE",orderNo:"ออเดอร์เลขที่ ",fail:"บันทึกคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่หรือแจ้งร้านทาง LINE"},
+en:{sub:"Mini bread pizza",acct:"My account / my orders",intro:"Choose your own toppings. Tap the pizza to start.",start:"Click here to start",pName:"Mini pizza ฿{b}",pDesc:"Bread with cheddar cheese, 1 free sauce and 1 free topping of your choice",sauce:"Sauce",top:"Topping",mine:"Your order",name:"Your name",phone:"Phone number",order:"Order",pay:"Payment",qr:"Shop QR code",p1:"Scan the QR code to pay",p2:"Tap the button below to send your order on LINE",p3:"Attach your payment slip in that chat. The shop confirms after checking it.",moreSauce:"+ More sauce (฿{s} each)",moreTop:"+ More topping (฿{t} each)",cancel:"Remove extras",add:"Add to order",del:"Remove",total:"Total: ",empty:"No pizzas yet",needPizza:"Please choose a pizza first",needInfo:"Please enter your name and phone number",line:"Send order on LINE",orderNo:"Order no. ",fail:"Could not save your order. Please try again or message the shop on LINE."},
+zh:{sub:"面包迷你披萨",acct:"我的账户 / 我的订单",intro:"配料自己选，点击披萨开始点餐",start:"点击这里开始点餐",pName:"迷你披萨 ฿{b}",pDesc:"含面包、切达奶酪、1 种免费酱料和 1 种免费配料",sauce:"酱料",top:"配料",mine:"您的订单",name:"您的姓名",phone:"手机号码",order:"下单",pay:"付款",qr:"本店二维码",p1:"扫描二维码转账",p2:"点击下方按钮，通过 LINE 发送订单",p3:"在该聊天中附上转账凭证，店家核实后确认订单",moreSauce:"+ 加酱料（每份 ฿{s}）",moreTop:"+ 加配料（每份 ฿{t}）",cancel:"取消加料",add:"加入订单",del:"删除",total:"合计：",empty:"订单中还没有披萨",needPizza:"请先选择披萨",needInfo:"请填写姓名和手机号码",line:"通过 LINE 发送订单",orderNo:"订单号 ",fail:"订单保存失败，请重试或通过 LINE 联系店家"}};
+const $=id=>document.getElementById(id), money=n=>"฿"+n;
+let lang="th"; try{lang=localStorage.getItem("pm-lang")||"th"}catch(e){} if(!L[lang])lang="th";
+const t=k=>L[lang][k].replace("{b}",BASE).replace("{s}",EXTRA.sauce).replace("{t}",EXTRA.topping);
+const nm=v=>lang==="th"?v:NAMES[v][lang==="en"?0:1];
+let pick, more, cart=[];
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
+ document.querySelectorAll("[data-p]").forEach(e=>{e.placeholder=t(e.dataset.p);e.setAttribute("aria-label",t(e.dataset.p))});
+ $("langs").replaceChildren(...[["th","ไทย"],["en","English"],["zh","中文"]].map(([c,n])=>{
+  const b=document.createElement("button");b.textContent=n;b.setAttribute("aria-pressed",c===lang);
+  b.onclick=()=>{lang=c;try{localStorage.setItem("pm-lang",c)}catch(e){}apply();draw();drawCart(true)};return b}));
+ const pl=$("payLink").firstChild;if(pl)pl.textContent=t("line");
+}
+function reset(){pick={sauce:["ซอสมะเขือเทศ"],topping:["มอซซาเรลลาชีส"]};more={sauce:false,topping:false};draw()}
+const price=()=>BASE+Object.keys(pick).reduce((s,k)=>s+(pick[k].length-1)*EXTRA[k],0);
+function draw(){
+ for(const k in MENU){
+  $(k).innerHTML="";
+  MENU[k].forEach(v=>{
+   const b=document.createElement("button");b.textContent=nm(v);
+   b.setAttribute("aria-pressed",pick[k].includes(v));
+   b.onclick=()=>{
+    if(!more[k])pick[k]=[v];
+    else if(!pick[k].includes(v))pick[k].push(v);
+    else if(pick[k].length>1)pick[k]=pick[k].filter(x=>x!==v);
+    draw()};
+   $(k).append(b)});
+  const m=document.createElement("button");
+  m.textContent=more[k]?t("cancel"):t(k==="sauce"?"moreSauce":"moreTop");
+  m.onclick=()=>{more[k]=!more[k];if(!more[k])pick[k]=pick[k].slice(0,1);draw()};
+  $(k).append(m)}
+ $("add").textContent=t("add")+" "+money(price())
+}
+const sum=()=>cart.reduce((s,c)=>s+c.price,0);
+const line=c=>nm("เชดดาร์ชีส")+" + "+c.sa.map(nm).join(" + ")+", "+c.to.map(nm).join(" + ");
+function drawCart(keep){
+ if(!keep){$("pay").hidden=true;$("order").disabled=false;$("msg").textContent=""}
+ $("cart").innerHTML="";
+ cart.forEach((c,i)=>{
+  const li=document.createElement("li"),x=document.createElement("button");
+  li.textContent=line(c)+", "+money(c.price)+" ";x.textContent=t("del");
+  x.onclick=()=>{cart.splice(i,1);drawCart()};li.append(x);$("cart").append(li)});
+ $("total").textContent=cart.length?t("total")+money(sum()):t("empty");
+ if(!$("pay").hidden)$("payTotal").textContent=$("total").textContent
+}
+$("bread").onclick=()=>{$("build").hidden=false;$("build").scrollIntoView({behavior:"smooth"})};
+// c.text is always Thai: it is what the shop sees on the dashboard and in LINE
+$("add").onclick=()=>{cart.push({text:"เชดดาร์ชีส + "+pick.sauce.join(" + ")+", "+pick.topping.join(" + "),price:price(),sa:pick.sauce.slice(),to:pick.topping.slice()});reset();drawCart()};
+// Put your LINE Official Account ID here, for example "@yourshop"
+const LINE_ID="@460iqjzm";
+$("order").onclick=()=>{
+ const name=$("name").value.trim(), phone=$("phone").value.trim();
+ if(!cart.length){$("msg").textContent=t("needPizza");return}
+ if(!name||!phone){$("msg").textContent=t("needInfo");return}
+ const text=encodeURIComponent(["คำสั่งซื้อใหม่",...cart.map((c,i)=>(i+1)+". "+c.text+" "+money(c.price)),"รวม: "+money(sum()),"ชื่อ: "+name,"โทร: "+phone].join("\n"));
+ const payload={name,phone,items:cart.map(c=>({text:c.text,sa:c.sa,to:c.to,s:c.sa.length,t:c.to.length}))};
+ const a=document.createElement("a");
+ a.href=LINE_ID?"https://line.me/R/oaMessage/"+encodeURIComponent(LINE_ID)+"/?"+text:"https://line.me/R/share?text="+text;
+ a.target="_blank";a.rel="noopener";a.className="main";
+ a.style.cssText="display:block;text-align:center;border-radius:2rem;text-decoration:none";
+ a.textContent=t("line");
+ a.onclick=()=>{if(a.dataset.sent)return;a.dataset.sent="1";
+  fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(r=>{$("msg").textContent=t("orderNo")+r.no}).catch(()=>{a.dataset.sent="";$("msg").textContent=t("fail")})};
+ $("payTotal").textContent=$("total").textContent;$("payLink").replaceChildren(a);$("pay").hidden=false;$("pay").scrollIntoView({behavior:"smooth"})
+};
+$("name").oninput=$("phone").oninput=()=>{$("msg").textContent="";$("pay").hidden=true};
+apply();reset();drawCart();
+</script></body></html>
